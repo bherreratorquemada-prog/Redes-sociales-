@@ -1,0 +1,37 @@
+name: Render social images
+on:
+  push:
+    paths:
+      - '**/*.svg'
+      - '.github/workflows/render-images.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install cairosvg
+      - name: Convert SVG slides to PNG
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import cairosvg
+          for source in Path('.').rglob('*.svg'):
+              target = source.with_suffix('.png')
+              cairosvg.svg2png(url=str(source), write_to=str(target), output_width=1080)
+              print(f'Rendered {target}')
+          PY
+      - name: Commit rendered images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add '**/*.png'
+          if ! git diff --cached --quiet; then
+            git commit -m "Render social carousel PNGs"
+            git push
+          fi
